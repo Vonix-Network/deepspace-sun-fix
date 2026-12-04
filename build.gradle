@@ -1,0 +1,162 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = "${minecraft_version}-${mod_version}"
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+def deepSpaceJar = file(project.findProperty('deep_space_jar'))
+if (!deepSpaceJar.isFile()) {
+    throw new GradleException("Pinned Deep Space jar is missing: ${deepSpaceJar}")
+}
+
+def expectedDeepSpaceSha256 = project.findProperty('deep_space_sha256')
+
+def sha256 = { File input ->
+    def digest = java.security.MessageDigest.getInstance('SHA-256')
+    input.withInputStream { stream ->
+        byte[] buffer = new byte[65536]
+        int read
+        while ((read = stream.read(buffer)) != -1) {
+            digest.update(buffer, 0, read)
+        }
+    }
+    digest.digest().collect { String.format('%02x', it) }.join()
+}
+
+neoForge {
+    version = project.neo_version
+
+    validateAccessTransformers = true
+
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('run-client')
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    // Compile-time identity pin only. The upstream mod is never bundled or replaced.
+    compileOnly files(deepSpaceJar)
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+}
+
+tasks.register('verifyDeepSpacePin') {
+    doLast {
+        if (deepSpaceJar.name != 'deepspace-1.0.1.jar') {
+            throw new GradleException("Refusing to build against an unrecognised Deep Space jar: ${deepSpaceJar.name}")
+        }
+        def actual = sha256(deepSpaceJar)
+        if (actual != expectedDeepSpaceSha256) {
+            throw new GradleException("Deep Space pin hash mismatch: ${actual}")
+        }
+        logger.lifecycle("Deep Space pin OK: ${deepSpaceJar} (${deepSpaceJar.length()} bytes, sha256 ${actual})")
+    }
+}
+
+tasks.named('compileJava') {
+    dependsOn 'verifyDeepSpacePin'
+}
+
+tasks.register('verifyJarFix') {
+    dependsOn 'jar'
+    doLast {
+        def output = tasks.named('jar').get().archiveFile.get().asFile
+        def zip = new java.util.zip.ZipFile(output)
+        try {
+            def metadata = zip.getEntry('META-INF/neoforge.mods.toml')
+            def mixins = zip.getEntry("${mod_id}.mixins.json")
+            def mixinClass = zip.getEntry('network/vonix/deepspacesunfix/mixin/SurfaceSunDepthTestMixin.class')
+            if (metadata == null || mixins == null || mixinClass == null) {
+                throw new GradleException('Primary jar is missing required metadata, mixin config, or fix class')
+            }
+            def metadataText = zip.getInputStream(metadata).getText('UTF-8')
+            def mixinText = zip.getInputStream(mixins).getText('UTF-8')
+            if (!metadataText.contains('modId = "deepspacesunfix"') ||
+                    !metadataText.contains('displayTest = "IGNORE_SERVER_VERSION"') ||
+                    !metadataText.contains('environment = "client"')) {
+                throw new GradleException('Packaged metadata is not the declared client-only companion contract')
+            }
+            if (!mixinText.contains('SurfaceSunDepthTestMixin') || !mixinText.contains('"client"')) {
+                throw new GradleException('Packaged mixin configuration is not the declared client-only fix')
+            }
+            def bytes = zip.getInputStream(mixinClass).bytes
+            def hasLequalConstant = (0..bytes.length - 3).any { i ->
+                (bytes[i] & 0xff) == 0x11 && (bytes[i + 1] & 0xff) == 0x02 && (bytes[i + 2] & 0xff) == 0x03
+            }
+            def hasAlwaysConstant = (0..bytes.length - 3).any { i ->
+                (bytes[i] & 0xff) == 0x11 && (bytes[i + 1] & 0xff) == 0x02 && (bytes[i + 2] & 0xff) == 0x07
+            }
+            if (!hasLequalConstant || hasAlwaysConstant) {
+                throw new GradleException('Packaged fix class does not carry LEQUAL=515 without GL_ALWAYS=519')
+            }
+            def forbidden = zip.entries().findAll { it.name.startsWith('world/landfall/deepspace/') }
+            if (!forbidden.isEmpty()) {
+                throw new GradleException("Primary jar bundles upstream Deep Space classes: ${forbidden*.name}")
+            }
+            logger.lifecycle("Packaged fix gate PASS: ${output.name} (${output.length()} bytes)")
+        } finally {
+            zip.close()
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'verifyJarFix'
+}
+
+tasks.withType(Jar).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    manifest {
+        attributes([
+                'Specification-Title'   : mod_id,
+                'Specification-Vendor'  : mod_authors,
+                'Specification-Version' : '1',
+                'Implementation-Title'  : project.name,
+                'Implementation-Version': project.jar.archiveVersion,
+                'Implementation-Vendor' : mod_authors,
+                'MixinConfigs'          : "${mod_id}.mixins.json",
+        ])
+    }
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    def replaceProperties = [
+            minecraft_version    : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version          : neo_version,
+            neo_version_range    : neo_version_range,
+            loader_version_range : loader_version_range,
+            deep_space_version   : deep_space_version,
+            mod_id               : mod_id,
+            mod_name             : mod_name,
+            mod_license          : mod_license,
+            mod_version          : mod_version,
+            mod_authors          : mod_authors,
+            mod_description      : mod_description,
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

@@ -1,0 +1,86 @@
+name: Build and release
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Download the pinned upstream target
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vendor
+          curl --fail --location --retry 3 --output vendor/deepspace-1.0.1.jar \
+            'https://www.curseforge.com/api/v1/mods/1723566/files/9088209/download'
+          printf '%s  %s\n' \
+            '56a4e86e7a6151b86e5a75a071e45a889d22281834cda907d7705dcc0bf789ee' \
+            vendor/deepspace-1.0.1.jar | sha256sum --check
+
+      - name: Build and verify the primary JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew clean build --no-daemon
+          test -f build/libs/deepspacesunfix-1.21.1-1.0.0.jar
+          sha256sum build/libs/deepspacesunfix-1.21.1-1.0.0.jar
+
+      - name: Upload the verified JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: deepspacesunfix-1.21.1-1.0.0
+          path: build/libs/deepspacesunfix-1.21.1-1.0.0.jar
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+
+      - name: Download the CI-built JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: deepspacesunfix-1.21.1-1.0.0
+          path: release
+
+      - name: Validate release identity and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = 'v1.0.0'
+          test "$(find release -maxdepth 1 -type f -name '*.jar' | wc -l)" -eq 1
+          test "$(find release -maxdepth 1 -type f -name '*-sources.jar' | wc -l)" -eq 0
+          test "$(find release -maxdepth 1 -type f -name '*-dev.jar' | wc -l)" -eq 0
+          sha256sum release/deepspacesunfix-1.21.1-1.0.0.jar > release/SHA256SUMS
+          sha256sum --check release/SHA256SUMS
+
+      - name: Publish the GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Deep Space Surface Sun Fix v1.0.0
+          body_path: CHANGELOG.md
+          files: |
+            release/deepspacesunfix-1.21.1-1.0.0.jar
+            release/SHA256SUMS

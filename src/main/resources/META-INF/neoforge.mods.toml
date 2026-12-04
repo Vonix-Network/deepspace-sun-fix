@@ -1,0 +1,48 @@
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${mod_version}"
+displayName = "${mod_name}"
+authors = "${mod_authors}"
+description = """Client-side companion for Deep Space (Unofficial Port) ${deep_space_version}.
+
+Deep Space's replacement overworld surface sun uses a Veil depth-test shard with GL_ALWAYS,
+which draws it through terrain. This companion changes only that surface depth test to LEQUAL;
+all sun size, texture, placement, bloom, and galaxy rendering remain upstream behavior.
+The original Deep Space and Veil jars remain required and are never bundled here."""
+displayTest = "IGNORE_SERVER_VERSION"
+
+[[dependencies.deepspacesunfix]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neo_version_range}"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.deepspacesunfix]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.deepspacesunfix]]
+modId = "deepspace"
+type = "required"
+versionRange = "[${deep_space_version},1.0.2)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.deepspacesunfix]]
+modId = "veil"
+type = "required"
+versionRange = "[4.5.0,5)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[mixins]]
+config = "${mod_id}.mixins.json"
+environment = "client"

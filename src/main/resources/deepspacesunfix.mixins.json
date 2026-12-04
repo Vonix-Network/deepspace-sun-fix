@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "network.vonix.deepspacesunfix.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "deepspacesunfix.refmap.json",
+  "client": [
+    "SurfaceSunDepthTestMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
