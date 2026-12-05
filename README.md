@@ -13,6 +13,9 @@ The patch does not change sun size, texture, placement, bloom, galaxy suns, Veil
 other Deep Space behavior. The original Deep Space jar stays installed and is required; this jar
 is a companion, not a replacement or fork.
 
+The Mixin targets the one `DepthTestStateShard(String, int)` constructor call in `SunRenderer.<clinit>`
+and changes only its depth-function argument; the shard name and all other arguments remain upstream.
+
 ## Compatibility
 
 - Minecraft `1.21.1`
@@ -35,7 +38,7 @@ directory. Do not install this companion on the server. The server does not requ
 The release artifact is named:
 
 ```text
-deepspacesunfix-1.21.1-1.0.1.jar
+deepspacesunfix-1.21.1-1.0.2.jar
 ```
 
 ## Build

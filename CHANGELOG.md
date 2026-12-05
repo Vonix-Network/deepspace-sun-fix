@@ -3,6 +3,34 @@
 All notable changes to this project are documented here. Format follows Keep a Changelog; this
 project uses semantic versioning.
 
+## [1.0.2] - 2026-12-05
+
+### Fixed
+
+- Corrected the client Mixin binding so `SunRenderer.<clinit>` modifies the integer argument of the
+  `DepthTestStateShard(String, int)` constructor that creates `deepspace_surface_sun_always`.
+- The constructor argument changes from `GL_ALWAYS` (519) to `GL_LEQUAL` (515); the shard name,
+  render type, geometry, texture, placement, bloom, galaxy suns, and all other upstream behavior
+  remain unchanged.
+
+### Compatibility
+
+- Minecraft `1.21.1`, NeoForge `21.1.268`.
+- Requires the original Deep Space (Unofficial Port) `1.0.1` and its Veil client dependency; the
+  upstream JAR is not bundled or replaced.
+- Client-side only. The server does not install or require this companion.
+- Veil-removal work is not part of this release.
+
+### Verification
+
+- The clean packaged-JAR gate checks client metadata, mixin configuration, LEQUAL `515`, absence of
+  GL_ALWAYS `519` in the fix class, and absence of bundled Deep Space implementation classes.
+- An isolated NeoForge client boot with the exact packaged candidate applied
+  `SurfaceSunDepthTestMixin` to `world.landfall.deepspace.render.SunRenderer`; exported transformed
+  bytecode showed the generated modifier returning `515` in the static initializer.
+- The disposable headless client did not provide a controlled in-world visual comparison, so this
+  release does not claim visual symptom closure from boot/bytecode evidence alone.
+
 ## [1.0.1] - 2026-12-04
 
 ### Fixed
