@@ -35,7 +35,7 @@ directory. Do not install this companion on the server. The server does not requ
 The release artifact is named:
 
 ```text
-deepspacesunfix-1.21.1-1.0.0.jar
+deepspacesunfix-1.21.1-1.0.1.jar
 ```
 
 ## Build

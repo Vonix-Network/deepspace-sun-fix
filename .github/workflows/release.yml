@@ -40,15 +40,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew clean build --no-daemon
-          test -f build/libs/deepspacesunfix-1.21.1-1.0.0.jar
-          sha256sum build/libs/deepspacesunfix-1.21.1-1.0.0.jar
+          ./gradlew clean build --no-daemon -Pdeep_space_jar=vendor/deepspace-1.0.1.jar
+          test -f build/libs/deepspacesunfix-1.21.1-1.0.1.jar
+          sha256sum build/libs/deepspacesunfix-1.21.1-1.0.1.jar
 
       - name: Upload the verified JAR
         uses: actions/upload-artifact@v4
         with:
-          name: deepspacesunfix-1.21.1-1.0.0
-          path: build/libs/deepspacesunfix-1.21.1-1.0.0.jar
+          name: deepspacesunfix-1.21.1-1.0.1
+          path: build/libs/deepspacesunfix-1.21.1-1.0.1.jar
           if-no-files-found: error
 
   release:
@@ -62,25 +62,25 @@ jobs:
       - name: Download the CI-built JAR
         uses: actions/download-artifact@v4
         with:
-          name: deepspacesunfix-1.21.1-1.0.0
+          name: deepspacesunfix-1.21.1-1.0.1
           path: release
 
       - name: Validate release identity and checksum
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REF_NAME" = 'v1.0.0'
+          test "$GITHUB_REF_NAME" = 'v1.0.1'
           test "$(find release -maxdepth 1 -type f -name '*.jar' | wc -l)" -eq 1
           test "$(find release -maxdepth 1 -type f -name '*-sources.jar' | wc -l)" -eq 0
           test "$(find release -maxdepth 1 -type f -name '*-dev.jar' | wc -l)" -eq 0
-          sha256sum release/deepspacesunfix-1.21.1-1.0.0.jar > release/SHA256SUMS
+          sha256sum release/deepspacesunfix-1.21.1-1.0.1.jar > release/SHA256SUMS
           sha256sum --check release/SHA256SUMS
 
       - name: Publish the GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          name: Deep Space Surface Sun Fix v1.0.0
+          name: Deep Space Surface Sun Fix v1.0.1
           body_path: CHANGELOG.md
           files: |
-            release/deepspacesunfix-1.21.1-1.0.0.jar
+            release/deepspacesunfix-1.21.1-1.0.1.jar
             release/SHA256SUMS
